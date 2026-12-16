@@ -100,6 +100,21 @@ details[open] summary .chev{transform:rotate(90deg)}
 .slider::-moz-range-track{height:6px;border-radius:3px;background:var(--surf2);border:1px solid var(--line)}
 .slider::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--cpu);border:2px solid var(--bg)}
 
+
+table.tbl{width:100%;border-collapse:collapse;font:12.5px/1.45 ui-monospace,"SF Mono","Roboto Mono",Menlo,monospace;
+  color:var(--tx);margin:6px 0 10px}
+table.tbl th{color:var(--mute);font-weight:600;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);font-size:11.5px;
+  text-transform:uppercase;letter-spacing:.02em}
+table.tbl td{padding:6px 6px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap}
+table.tbl tr.hot td{color:var(--danger)}
+table.tbl td.num,table.tbl th.num{text-align:right}
+table.tbl tr.oc td{color:var(--gpu)}
+.tablescroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px}
+.livebar{display:flex;gap:10px;align-items:center}
+.livebar .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:5px}
+.livebar .dot.off{background:var(--mute2)}
+.lbl{font-size:11px;color:var(--mute2);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px}
+
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:11;
   transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:11px 18px;border-radius:999px;
   background:#2A3236;color:var(--tx);font-size:13.5px;transition:.22s;max-width:88vw;text-align:center}
@@ -223,6 +238,47 @@ button:focus-visible{outline:2px solid var(--gpu);outline-offset:2px}
   <div class="row"><label for="limKhz">Absolute max kHz (0=LUT cap)</label>
     <input type="number" id="limKhz" step="100000" min="0" max="4095000" value="2704000"></div>
   <div class="btns"><button class="btn ghost" id="limApply">Push limits</button></div>
+</div>
+
+<div class="card" id="liveCard2">
+  <div class="chead"><h2>Realtime telemetry</h2>
+    <span class="livebar"><span id="tmDot" class="dot off"></span><span class="pill" id="tmRate">paused</span></span>
+  </div>
+  <div class="readout" id="tmSummary">reading…</div>
+  <div class="btns" style="margin-bottom:6px">
+    <button class="btn ghost" id="tmToggle">Start live</button>
+    <button class="btn ghost" id="tmRefresh">Refresh</button>
+  </div>
+
+  <div class="lbl">Clocks (per cluster)</div>
+  <div class="tablescroll"><table class="tbl" id="tmClocks">
+    <thead><tr><th>CPU policy</th><th class="num">cur MHz</th><th class="num">min</th><th class="num">max</th><th class="num">temp °C</th></tr></thead>
+    <tbody><tr><td colspan="5">…</td></tr></tbody>
+  </table></div>
+
+  <div class="lbl">GPU</div>
+  <div class="tablescroll"><table class="tbl" id="tmGpu">
+    <thead><tr><th>clock</th><th class="num">mV</th><th>state</th></tr></thead>
+    <tbody><tr><td colspan="3">…</td></tr></tbody>
+  </table></div>
+
+  <div class="lbl">CPU voltage (LUT row 0)</div>
+  <div class="tablescroll"><table class="tbl" id="tmCpuV">
+    <thead><tr><th>cluster</th><th class="num">hw raw</th><th class="num">hw mV</th><th class="num">live</th><th class="num">applied</th><th>active</th></tr></thead>
+    <tbody><tr><td colspan="6">…</td></tr></tbody>
+  </table></div>
+
+  <div class="lbl">Thermal zones</div>
+  <div class="tablescroll"><table class="tbl" id="tmTherm">
+    <thead><tr><th>zone</th><th class="num">°C</th><th>type</th></tr></thead>
+    <tbody><tr><td colspan="3">…</td></tr></tbody>
+  </table></div>
+
+  <div class="lbl">Power / battery</div>
+  <div class="tablescroll"><table class="tbl" id="tmPower">
+    <thead><tr><th>item</th><th>value</th></tr></thead>
+    <tbody><tr><td colspan="2">…</td></tr></tbody>
+  </table></div>
 </div>
 
 <div class="about">
@@ -359,6 +415,7 @@ async function load(){
 
   await refreshGpuVolt();
   await readLiveVolt();
+  await telemetryOnce();
 }
 
 function setConf(pairs){
@@ -549,6 +606,149 @@ $('#limApply').onclick=async()=>{
 };
 
 
+// ---------------- Realtime telemetry tables ----------------
+let tmTimer=null, tmBusy=false, tmLast=0;
+function esc(x){return String(x==null?'':x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function rowsOf(text){
+  return (text||'').split('\n').map(l=>l.trim()).filter(l=>l&&!/^(===|---|\[idx\])/.test(l));
+}
+function fmtMHz(k){ k=+k||0; return k? (k>=1000? (k/1000).toFixed(k%1000?1:0)+' GHz': k+' MHz') : '-'; }
+
+// One shell round-trip that dumps every telemetry source with markers.
+const TM_CMD=[
+  'echo @@@CLOCK_START',
+  'for p in /sys/devices/system/cpu/cpufreq/policy*; do [ -d "$p" ] || continue; echo "P ${p##*/} $(cat $p/scaling_cur_freq 2>/dev/null) $(cat $p/cpuinfo_min_freq 2>/dev/null) $(cat $p/cpuinfo_max_freq 2>/dev/null) $(cat $p/scaling_min_freq 2>/dev/null) $(cat $p/scaling_max_freq 2>/dev/null)"; done',
+  'echo @@@GPU_START',
+  'grep -m1 -i "freq\\|load\\|util" /sys/kernel/ged/hal/current_freqency 2>/dev/null || cat /sys/kernel/ged/hal/current_freqency 2>/dev/null || true',
+  'cat /proc/gpufreqv2/gpufreq_status 2>/dev/null | head -12',
+  'cat /sys/module/overclock_mt6789/parameters/gpu_opp_table 2>/dev/null | head -4',
+  'cat /sys/module/overclock_mt6789/parameters/gpu_oc_result 2>/dev/null',
+  'echo @@@GPUV_START',
+  'cat /sys/module/overclock_mt6789/parameters/gpu_target_khz 2>/dev/null; cat /sys/module/overclock_mt6789/parameters/gpu_target_volt 2>/dev/null; cat /sys/module/overclock_mt6789/parameters/gpu_target_vsram 2>/dev/null',
+  'echo @@@CPUV_START',
+  'cat /sys/module/overclock_mt6789/parameters/cpu_volt_status 2>/dev/null',
+  'echo @@@THERM_START',
+  'for z in /sys/class/thermal/thermal_zone*; do [ -d "$z" ] || continue; echo "T ${z##*/} $(cat $z/temp 2>/dev/null) $(cat $z/type 2>/dev/null)"; done',
+  'echo @@@POWER_START',
+  'cat /sys/class/power_supply/battery/capacity 2>/dev/null',
+  'cat /sys/class/power_supply/battery/status 2>/dev/null',
+  'cat /sys/class/power_supply/battery/temp 2>/dev/null',
+  'cat /sys/class/power_supply/battery/voltage_now 2>/dev/null',
+  'cat /sys/class/power_supply/battery/current_now 2>/dev/null',
+  'cat /sys/class/power_supply/battery/power_now 2>/dev/null',
+  'echo @@@CPUFREQ_START',
+  'cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor 2>/dev/null',
+  'cat /sys/module/overclock_mt6789/parameters/cpu_oc_result 2>/dev/null',
+  'echo @@@END'
+].join('; ');
+
+function section(o,name){
+  const a=o.indexOf('@@@'+name+'_START');
+  if(a<0) return '';
+  const b=o.indexOf('@@@',a+name.length+8);
+  return o.slice(a+name.length+8, b<0?o.length:b).trim();
+}
+
+function renderTelemetry(o){
+  // Clocks
+  const pLines=rowsOf(section(o,'CLOCK'));
+  const zones=rowsOf(section(o,'THERM'));
+  const cpuTemps=[];
+  zones.forEach(l=>{
+    const m=l.match(/^T \S+ (\d+) (.*)$/);
+    if(m && /cpu|soc|ap|tscpu/i.test(m[2])) cpuTemps.push(Math.round(+m[1]/1000));
+  });
+  const socT=cpuTemps[0]??null;
+  let html='';
+  pLines.forEach(l=>{
+    const m=l.match(/^P (\S+) (\d+) (\d+) (\d+) (\d+) (\d+)/);
+    if(!m){ return }
+    const cur=+m[2]/1000, imin=+m[3]/1000, imax=+m[4]/1000, smin=+m[5]/1000, smax=+m[6]/1000;
+    const oc = smax>imax ? ' oc': '';
+    html+=`<tr class="${oc}"><td>${esc(m[1])}</td><td class="num">${fmtMHz(cur)}</td><td class="num">${fmtMHz(smin)}</td><td class="num">${fmtMHz(smax)}</td><td class="num">${socT!=null?socT:'-'}</td></tr>`;
+  });
+  $('#tmClocks tbody').innerHTML=html||'<tr><td colspan="5">no cpufreq policies</td></tr>';
+
+  // GPU
+  const gs=section(o,'GPU').split('\n').filter(Boolean);
+  let gcur='-', gstat='';
+  gs.forEach(l=>{
+    if(/freq/i.test(l)&&gcur==='-') gcur=l.replace(/\s+/g,' ').slice(0,48);
+    if(/OK:|FAIL:/i.test(l)) gstat=l.trim();
+  });
+  const gp=section(o,'GPUV').split('\n').map(x=>x.trim());
+  const gkhz=+gp[0]||0, gv=+gp[1]||0, gvs=+gp[2]||0;
+  let ghtml=`<tr><td>${esc(gcur)}</td><td class="num">${gv?(gv/100).toFixed(2):'-'}</td><td>${esc(gstat||'stock')}</td></tr>`;
+  $('#tmGpu tbody').innerHTML=ghtml;
+
+  // CPU voltage from cpu_volt_status
+  const cv=section(o,'CPUV').split('\n').filter(l=>l.startsWith('policy'));
+  let cvh='';
+  cv.forEach(l=>{
+    const m=l.match(/policy(\d+) rep_cpu=(\d+) hw_khz=(\d+) hw_volt=(\d+) live=(\d+) applied=(\d+) active=(\d)(.*)$/);
+    if(!m)return;
+    const lbl=['little','big','prime'][+m[1]]||('policy'+m[1]);
+    cvh+=`<tr class="${(+m[7]?'oc':'')}"><td>${lbl} (cpu${m[2]})</td><td class="num">${m[4]}</td><td class="num">${(m[4]/100).toFixed(2)}</td><td class="num">${m[5]}</td><td class="num">${m[6]}</td><td>${+m[7]?'yes':'no'}</td></tr>`;
+  });
+  $('#tmCpuV tbody').innerHTML=cvh||'<tr><td colspan="6">module not loaded / no cpu_volt_status</td></tr>';
+
+  // Thermal
+  let th='';
+  zones.forEach(l=>{
+    const m=l.match(/^T (\S+) (\d+) (.*)$/);
+    if(!m)return;
+    const c=Math.round(+m[2]/1000);
+    th+=`<tr class="${c>=75?'hot':''}"><td>${esc(m[1])}</td><td class="num">${c}</td><td>${esc(m[3])}</td></tr>`;
+  });
+  $('#tmTherm tbody').innerHTML=th||'<tr><td colspan="3">no thermal zones</td></tr>';
+
+  // Power
+  const pw=section(o,'POWER').split('\n').map(x=>x.trim());
+  const batt=(pw[0]||'?')+'% '+(pw[1]||'');
+  const btemp=pw[2]?((+pw[2]/10).toFixed(1)+' °C'):'-';
+  const bvolt=pw[3]?((+pw[3]/1000).toFixed(0)+' mV'):'-';
+  const bcur=pw[4]?((+pw[4]/1000).toFixed(0)+' mA'):'-';
+  const bpow=pw[5]?((+pw[5]/1000).toFixed(0)+' mW'):'-';
+  $('#tmPower tbody').innerHTML=`
+    <tr><td>battery</td><td>${esc(batt)}</td></tr>
+    <tr><td>battery temp</td><td>${esc(btemp)}</td></tr>
+    <tr><td>battery voltage</td><td>${esc(bvolt)}</td></tr>
+    <tr><td>battery current</td><td>${esc(bcur)}</td></tr>
+    <tr><td>battery power</td><td>${esc(bpow)}</td></tr>`;
+
+  // Summary line
+  const cmds=section(o,'CPUFREQ').split('\n').map(x=>x.trim());
+  $('#tmSummary').textContent=`${socT!=null?'SoC '+socT+' °C · ':''}battery ${batt} · GPU clock ${gcur} · ${cmds[1]||'cpu ready'}`;
+  const now=new Date();
+  $('#tmRate').textContent=`updated ${now.toTimeString().slice(0,8)}`;
+}
+
+async function telemetryOnce(){
+  if(tmBusy)return; tmBusy=true;
+  try{
+    const r=await sh(TM_CMD);
+    if(r.o) renderTelemetry(r.o);
+    else { $('#tmSummary').textContent='telemetry unavailable (root required)'; }
+  }finally{ tmBusy=false; }
+}
+function tmStop(){
+  if(tmTimer){clearInterval(tmTimer);tmTimer=null}
+  $('#tmToggle').textContent='Start live';
+  $('#tmDot').classList.add('off');
+  $('#tmRate').textContent='paused';
+}
+function tmStart(){
+  if(!live)return toast('Open this from KernelSU Manager to start live telemetry.');
+  if(tmTimer)return;
+  telemetryOnce();
+  tmTimer=setInterval(async()=>{ if(tmBusy)return; telemetryOnce(); }, 1000);
+  $('#tmToggle').textContent='Pause live';
+  $('#tmDot').classList.remove('off');
+  $('#tmRate').textContent='live';
+}
+$('#tmToggle').onclick=()=>{ tmTimer?tmStop():tmStart(); };
+$('#tmRefresh').onclick=()=>telemetryOnce();
+
 let armed=0;
 $('#reboot').onclick=async e=>{
   const b=e.currentTarget;
@@ -557,6 +757,7 @@ $('#reboot').onclick=async e=>{
   await sh('reboot');
 };
 
-(async()=>{const t=await sh('echo ok');live=t.o.includes('ok');await load()})();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&tmTimer)tmStop()});
+(async()=>{const t=await sh('echo ok');live=t.o.includes('ok');await load();if(live)tmStart()})();
 })();
 </script></body></html>

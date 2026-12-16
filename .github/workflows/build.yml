@@ -69,10 +69,6 @@ jobs:
             bc bison flex libssl-dev libelf-dev libdw-dev libncurses-dev \
             dwarves lz4 zstd cpio rsync python3 binutils unzip
 
-      # android-actions/setup-android@v3 runs `sdkmanager tools`, which fails on
-      # this runner image (exit code 1) long before the NDK is installed. The NDK
-      # is only needed for one small host->ARM64 tool, so fetch the official
-      # archive directly: no sdkmanager, no licence prompts, same toolchain.
       - name: Install Android NDK r27c (direct download)
         run: |
           curl -sSL -o /tmp/ndk.zip \
@@ -137,14 +133,6 @@ jobs:
           path: ~/symvers
           key: symvers-${{ env.GKI_MANIFEST_BRANCH }}-${{ hashFiles('overclock_mt6789/config/*.config', 'overclock_mt6789/config/Module.symvers') }}-v2
 
-      # config/Module.symvers is the __versions map pulled out of the module that
-      # already loads on the test A07. It only has to satisfy modpost at link
-      # time: on the phone, bin/kopatch rewrites every __versions entry from the
-      # device's own stock .ko files at boot, so these CRC values are never what
-      # the running kernel compares against. Using it here skips the 30-50 minute
-      # vmlinux build.
-      # If modpost reports "undefined" for a symbol this map lacks, re-run with
-      # refresh_symvers=true: that builds vmlinux and harvests a real map.
       - name: Use bundled Module.symvers (skip the vmlinux build)
         id: bundled
         if: ${{ steps.symvers.outputs.cache-hit != 'true' }}

@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 300
     steps:
       - name: Checkout overclock_mt6789
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: overclock_mt6789
 
@@ -128,7 +128,7 @@ jobs:
       - name: Restore cached Module.symvers
         id: symvers
         if: ${{ !(inputs.refresh_symvers) }}
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/symvers
           key: symvers-${{ env.GKI_MANIFEST_BRANCH }}-${{ hashFiles('overclock_mt6789/config/*.config', 'overclock_mt6789/config/Module.symvers') }}-v2

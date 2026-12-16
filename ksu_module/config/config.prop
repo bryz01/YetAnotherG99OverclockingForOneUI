@@ -1,9 +1,9 @@
-# OC MT6789 auto-apply configuration (Samsung Galaxy A07 4G / SM-A075F).
+# OC MT6789 auto-apply configuration (Samsung MT6789 / Helio G99).
 #
 # Plain KEY=VALUE file (no spaces around '=', no quotes needed, integers only).
 # It is read by apply_oc.sh / service.sh as root and by the WebUI.
 # Edit it at:
-#   /data/adb/modules/oc_mt6789_a075f/config/config.prop
+#   /data/adb/modules/oc_mt6789_g99/config/config.prop
 # then reboot.
 #
 # Master switch for applying the profile at boot.

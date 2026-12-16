@@ -2,8 +2,8 @@
 # Sourced by customize.sh (install time) and service.sh (boot time).
 # Plain KEY=VALUE (shell-compatible); keep the quotes around wildcard values.
 
-# Samsung Galaxy A07 4G / Helio G99 (MT6789). The wildcard covers regional
-# variants such as SM-A075F/DS.
+# Samsung MT6789 / Helio G99 family (Galaxy A07, A15, A16, A17, A24 4G).
+# The A07 wildcard covers regional variants such as SM-A075F/DS.
 EXPECTED_MODEL="SM-A075*"
 
 # Sibling Samsung 4G models on the same MT6789 + One UI 9 + Linux 6.12 base.

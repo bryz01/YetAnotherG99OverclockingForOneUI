@@ -1,7 +1,8 @@
 # Credits and attribution
 
-This is the Samsung Galaxy A07 4G (SM-A075F) port of the `overclock_mt6789`
-KernelSU module. It builds on code from the projects listed below. The module
+This is the Samsung MT6789 (Helio G99) port of the `overclock_mt6789`
+KernelSU module, developed on the Galaxy A07 4G and shared with the A15, A16,
+A17 and A24 4G. It builds on code from the projects listed below. The module
 and its packaging scripts are distributed under GPL-2.0; see [`LICENSE`](LICENSE).
 
 ## Original module
@@ -26,26 +27,28 @@ original WebUI.
 - Source: <https://github.com/mylove90/UltraLemon> (branch `v6.12`)
 - License: GPL-2.0
 
-This port keeps the upstream packaging structure and adapts it for the A07.
+This port keeps the upstream packaging structure and adapts it for Samsung's
+MT6789 phones on One UI 9.
 
-## A07 (SM-A075F) port
+## Samsung MT6789 (G99) port
 
-**f0xs1x-src** — Samsung Galaxy A07 4G port.
+**f0xs1x-src** — Samsung G99 family port, developed on the Galaxy A07 4G.
 
 - Telegram: [@f0xs1xsrc](https://t.me/f0xs1xsrc)
-- GitHub: [f0xs1x-src](https://github.com/f0xs1x-src/oc_mt6789_a075)
+- GitHub: [f0xs1x-src](https://github.com/f0xs1x-src/overclock-mt6789)
 - Contributions:
-  - `SM-A075*` / One UI 9 device gate
-  - A07 kernel CRC profile and the three `extra_crcs.map` overrides
+  - multi-model / One UI 9 device gate (`EXPECTED_MODEL`, `EXPECTED_MODELS`)
+  - kernel CRC profile from the A07 unit and the `extra_crcs.map` overrides
   - `vermagic` rewriting in `kopatch` for a cross-model `.ko`
-  - A07 default GPU/CPU profile
-  - WebUI CPU sysfs parameter-name fix and A07 labels/defaults
+  - default GPU/CPU profile and per-chip voltage derivation
+  - WebUI CPU sysfs parameter-name fix, labels and defaults
   - on-device install, load, realtime-apply, and stability testing
 
 ## Vendor and platform components
 
 - **Samsung** — Galaxy A07 kernel, vendor modules, and GPLv2 kernel source.
-  Kernel source: [Samsung Open Source Release Center — SM-A075F](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F).
+  Kernel source: [Samsung Open Source Release Center — SM-A075F](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F);
+  the sibling models publish theirs the same way.
 - **MediaTek** — MT6789 / Helio G99 platform drivers (`gpufreq`, GED,
   `cpufreq-hw`, MFGPLL).
 - **KernelSU** — module framework and WebUI host.

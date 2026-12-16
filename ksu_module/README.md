@@ -66,9 +66,9 @@ not rewrite the LUT.
 The WebUI calls the same scripts as boot:
 
 ```sh
-su -c "sh /data/adb/modules/oc_mt6789_a075f/apply_oc.sh gpu"
-su -c "sh /data/adb/modules/oc_mt6789_a075f/apply_oc.sh cpu"
-su -c "sh /data/adb/modules/oc_mt6789_a075f/restore_oc.sh [gpu|cpu]"
+su -c "sh /data/adb/modules/oc_mt6789_g99/apply_oc.sh gpu"
+su -c "sh /data/adb/modules/oc_mt6789_g99/apply_oc.sh cpu"
+su -c "sh /data/adb/modules/oc_mt6789_g99/restore_oc.sh [gpu|cpu]"
 ```
 
 With no argument `apply_oc.sh` follows the boot rules (`AUTO_APPLY`, `AUTO_GPU`,

@@ -1,7 +1,7 @@
-name: Build (Galaxy A07 / One UI 9 / Linux 6.12)
+name: Build (Samsung MT6789 / One UI 9 / Linux 6.12)
 
 # Builds overclock_mt6789.ko against the GKI android16-6.12 kernel using the
-# phone's own /proc/config.gz (config/a075f_6.12.69.config), then forces the
+# phone's own /proc/config.gz (config/mt6789_6.12.69.config), then forces the
 # vermagic release string to match the phone's `uname -r` so insmod accepts it.
 
 on:
@@ -45,7 +45,7 @@ env:
   GKI_MANIFEST_BRANCH: ${{ inputs.manifest_branch || 'common-android16-6.12' }}
   KERNEL_RELEASE: ${{ inputs.kernel_release || '6.12.69-android16-6-abA075FXXU7DZJ5-4k' }}
   CLANG_VERSION: ${{ inputs.clang_version || 'r536225' }}
-  KERNEL_CONFIG: config/a075f_6.12.69.config
+  KERNEL_CONFIG: config/mt6789_6.12.69.config
 
 jobs:
   build:
@@ -262,13 +262,13 @@ jobs:
             "$STAGE"/apply_oc.sh "$STAGE"/restore_oc.sh "$STAGE"/gpu_auto_volt.sh \
             "$STAGE"/verify.sh "$STAGE"/selftest.sh
 
-          ( cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/overclock_mt6789/oc_mt6789_a075f_ksu.zip" . -x ".*" )
+          ( cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/overclock_mt6789/oc_mt6789_g99_ksu.zip" . -x ".*" )
 
           echo "Verifying the zip actually stored the executable bit:"
-          python3 -c "import zipfile,sys; z=zipfile.ZipFile('oc_mt6789_a075f_ksu.zip'); m=(z.getinfo('bin/kopatch').external_attr>>16)&0o777; print('bin/kopatch mode in zip:', oct(m)); sys.exit(0 if m&0o111 else 1)"
+          python3 -c "import zipfile,sys; z=zipfile.ZipFile('oc_mt6789_g99_ksu.zip'); m=(z.getinfo('bin/kopatch').external_attr>>16)&0o777; print('bin/kopatch mode in zip:', oct(m)); sys.exit(0 if m&0o111 else 1)"
 
       - name: Upload KernelSU module artifact
         uses: actions/upload-artifact@v4
         with:
-          name: oc_mt6789_a075f-ksu-module
-          path: overclock_mt6789/oc_mt6789_a075f_ksu.zip
+          name: oc_mt6789_g99-ksu-module
+          path: overclock_mt6789/oc_mt6789_g99_ksu.zip

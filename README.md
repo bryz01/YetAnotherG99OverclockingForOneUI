@@ -43,7 +43,7 @@ starting point, not as a guarantee.
 
 ## Install
 
-1. Get `oc_mt6789_a075f_ksu.zip` (a release, or the CI artifact, see
+1. Get `oc_mt6789_g99_ksu.zip` (a release, or the CI artifact, see
    [Build](#build)).
 2. KernelSU Manager > Modules > Install from storage, pick the zip.
 3. Reboot.
@@ -75,7 +75,7 @@ the KernelSU bridge).
 
 Out of the box the module loads at stock clocks. To apply your profile on every
 boot, set `AUTO_APPLY=1` in
-`/data/adb/modules/oc_mt6789_a075f/config/config.prop`. The folder name depends
+`/data/adb/modules/oc_mt6789_g99/config/config.prop`. The folder name depends
 on the zip; check `ls /data/adb/modules`. `AUTO_GPU` and `AUTO_CPU` (the
 Apply-on-boot toggles in the WebUI) then choose which side is applied.
 
@@ -173,8 +173,8 @@ the same model, may stop earlier or later.
 ## Check and restore
 
 ```sh
-su -c "sh /data/adb/modules/oc_mt6789_a075f/verify.sh"
-su -c "tail -n 80 /data/adb/modules/oc_mt6789_a075f/load.log"
+su -c "sh /data/adb/modules/oc_mt6789_g99/verify.sh"
+su -c "tail -n 80 /data/adb/modules/oc_mt6789_g99/load.log"
 ```
 
 A good boot shows `module: loaded`, `gpu_oc_result=OK: ...` and
@@ -182,18 +182,18 @@ A good boot shows `module: loaded`, `gpu_oc_result=OK: ...` and
 read back `0`, so read the result strings instead.
 
 ```sh
-su -c "sh /data/adb/modules/oc_mt6789_a075f/restore_oc.sh"        # both
-su -c "sh /data/adb/modules/oc_mt6789_a075f/restore_oc.sh gpu"    # GPU only
-su -c "sh /data/adb/modules/oc_mt6789_a075f/restore_oc.sh cpu"    # CPU only
+su -c "sh /data/adb/modules/oc_mt6789_g99/restore_oc.sh"        # both
+su -c "sh /data/adb/modules/oc_mt6789_g99/restore_oc.sh gpu"    # GPU only
+su -c "sh /data/adb/modules/oc_mt6789_g99/restore_oc.sh cpu"    # CPU only
 ```
 
 To test a build on your phone, run the self-test and send the log
 (`/sdcard/oc_selftest.log`):
 
 ```sh
-su -c "sh /data/adb/modules/oc_mt6789_a075f/selftest.sh"          # read-only checks
-su -c "sh /data/adb/modules/oc_mt6789_a075f/selftest.sh apply"    # apply, time, record, restore
-su -c "sh /data/adb/modules/oc_mt6789_a075f/selftest.sh watch 60" # record while you run a game
+su -c "sh /data/adb/modules/oc_mt6789_g99/selftest.sh"          # read-only checks
+su -c "sh /data/adb/modules/oc_mt6789_g99/selftest.sh apply"    # apply, time, record, restore
+su -c "sh /data/adb/modules/oc_mt6789_g99/selftest.sh watch 60" # record while you run a game
 ```
 
 `apply` raises clocks using `config/config.prop`, so keep `AUTO_APPLY=0` while
@@ -214,11 +214,11 @@ fixed the cause.
 
 The `.ko` has to be built against a kernel tree with the same GKI base, Clang and
 CFI settings as the phone, and `vermagic` must match `uname -r`. The easy way is
-the GitHub Actions workflow: run **Build (Galaxy A07 / One UI 9 / Linux 6.12)**
+the GitHub Actions workflow: run **Build (Samsung MT6789 / One UI 9 / Linux 6.12)**
 with your phone's `uname -r` as `kernel_release`. It syncs the GKI
-`common-android16-6.12` tree, configures it from `config/a075f_6.12.69.config`,
-builds the module and the `kopatch` tool, and uploads the flashable zip as an
-artifact.
+`common-android16-6.12` tree, configures it from `config/mt6789_6.12.69.config`
+(the A07 unit's `/proc/config.gz`, used as the shared base), builds the module and
+the `kopatch` tool, and uploads the flashable zip as an artifact.
 
 Link-time CRCs come from `config/Module.symvers`, which is the `__versions` map
 of a module that already loads on this device family, so the workflow skips the

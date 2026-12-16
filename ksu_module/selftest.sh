@@ -1,9 +1,9 @@
 #!/system/bin/sh
 # On-device self-test. Run as root and send the log back:
 #
-#   su -c "sh /data/adb/modules/oc_mt6789_a075f/selftest.sh"          # check
-#   su -c "sh /data/adb/modules/oc_mt6789_a075f/selftest.sh apply"    # apply + test
-#   su -c "sh /data/adb/modules/oc_mt6789_a075f/selftest.sh watch"    # record under load
+#   su -c "sh /data/adb/modules/oc_mt6789_g99/selftest.sh"          # check
+#   su -c "sh /data/adb/modules/oc_mt6789_g99/selftest.sh apply"    # apply + test
+#   su -c "sh /data/adb/modules/oc_mt6789_g99/selftest.sh watch"    # record under load
 #
 # check  Read-only: files, config, module parameters, auto-voltage numbers,
 #        guardian wake-up rate, a short CPU timing test. Changes nothing

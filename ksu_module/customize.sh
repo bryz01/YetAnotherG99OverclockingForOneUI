@@ -64,7 +64,7 @@ check_target() {
     return 0
 }
 
-ui_print "- OC MT6789 (SM-A075F) install-time CRC + vermagic patch"
+ui_print "- OC MT6789 (Samsung G99) install-time CRC + vermagic patch"
 
 if ! check_target; then
     abort "Unsupported device or One UI version"

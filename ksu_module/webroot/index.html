@@ -104,7 +104,7 @@ button:focus-visible{outline:2px solid var(--gpu);outline-offset:2px}
 </style></head><body>
 
 <div class="top">
-  <div><h1>OC MT6789</h1><span class="sub" id="devline">SM-A075F · loading…</span></div>
+  <div><h1>OC MT6789</h1><span class="sub" id="devline">MT6789 · loading…</span></div>
   <button class="ib" id="reboot" aria-label="Reboot">
     <svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 5V2L8 6l4 4V7c3.3 0 6 2.7 6 6s-2.7 6-6 6-6-2.7-6-6H4c0 4.4 3.6 8 8 8s8-3.6 8-8-3.6-8-8-8z"/></svg>
   </button>
@@ -190,7 +190,7 @@ button:focus-visible{outline:2px solid var(--gpu);outline-offset:2px}
 
 <script>
 (()=>{
-const DIR='/data/adb/modules/oc_mt6789_a075f';
+const DIR='/data/adb/modules/oc_mt6789_g99';
 const P='/sys/module/overclock_mt6789/parameters';
 let live=true,n=0;
 const $=s=>document.querySelector(s);
@@ -290,7 +290,7 @@ async function load(){
   ]);
   const ver=getParam('version',prop.o)||'-';
   $('#aboutVer').textContent='v'+ver;
-  $('#devline').textContent = p.gpu_oc_result||p.cpu_oc_result ? 'SM-A075F · module loaded' : 'SM-A075F · module not loaded';
+  $('#devline').textContent = p.gpu_oc_result||p.cpu_oc_result ? 'MT6789 · module loaded' : 'MT6789 · module not loaded';
   $('#aboutStatus').textContent = live ? 'root OK' : 'preview mode';
 
   cfg=parseIni(cfgr.o);

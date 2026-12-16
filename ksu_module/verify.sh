@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Quick status check. Run as root:
-#   su -c "sh /data/adb/modules/oc_mt6789_a075f/verify.sh"
+#   su -c "sh /data/adb/modules/oc_mt6789_g99/verify.sh"
 
 M=/sys/module/overclock_mt6789/parameters
 

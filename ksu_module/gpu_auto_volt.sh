@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Derive a GPU voltage for a target clock on MT6789 / SM-A075F.
+# Derive a GPU voltage for a target clock on MT6789 (Helio G99).
 #
 # The vendor-signed table in mtk_gpufreq_mt6789.ko is worst-case silicon:
 #   1003000 kHz -> 85625 raw

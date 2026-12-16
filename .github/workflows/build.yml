@@ -60,11 +60,6 @@ jobs:
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
-          sudo rm -rf /usr/local/lib/android || true
-          # setup-android needs to create this path itself; deleting it as root
-          # leaves a root-owned parent and the action dies with EACCES.
-          sudo mkdir -p /usr/local/lib/android
-          sudo chown -R "$USER":"$USER" /usr/local/lib/android
           df -h /
 
       - name: Install build dependencies
@@ -72,15 +67,24 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc bison flex libssl-dev libelf-dev libdw-dev libncurses-dev \
-            dwarves lz4 zstd cpio rsync python3 binutils
+            dwarves lz4 zstd cpio rsync python3 binutils unzip
 
-      - name: Install Android NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK toolchain
+      # android-actions/setup-android@v3 runs `sdkmanager tools`, which fails on
+      # this runner image (exit code 1) long before the NDK is installed. The NDK
+      # is only needed for one small host->ARM64 tool, so fetch the official
+      # archive directly: no sdkmanager, no licence prompts, same toolchain.
+      - name: Install Android NDK r27c (direct download)
         run: |
-          sdkmanager "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          curl -sSL -o /tmp/ndk.zip \
+            https://dl.google.com/android/repository/android-ndk-r27c-linux.zip
+          sudo mkdir -p /usr/local/lib/android-ndk
+          sudo unzip -q /tmp/ndk.zip -d /usr/local/lib/android-ndk
+          NDK_DIR="$(ls -d /usr/local/lib/android-ndk/android-ndk-*)"
+          test -x "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          "$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version | head -1
+          rm -f /tmp/ndk.zip
+          df -h /
 
       - name: Build native ARM64 kopatch
         working-directory: overclock_mt6789/ksu_module/bin

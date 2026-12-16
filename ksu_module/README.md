@@ -55,6 +55,14 @@ Empty `EXPECTED_MODELS` restricts the module to the A07 4G again.
    failed attempts it stops trying.
 5. Runs `apply_oc.sh`, which only does something when `AUTO_APPLY=1`.
 
+`apply_oc.sh` (and `service.sh` on load) pushes the runtime CPU OC limits
+(`CPU_OC_MAX_PERCENT`, `CPU_OC_MAX_KHZ`) and per-cluster live voltages
+(`CPU_VOLT_LIVE_LITTLE_RAW`, `CPU_VOLT_LIVE_BIG_RAW`) into the module before
+applying. The WebUI's Live CPU voltage card writes those parameters and triggers
+`cpu_volt_live_apply=1` for an immediate one-shot LUT row 0 voltage write
+without a reboot; `cpu_volt_status` reports the effective limits and the live
+hardware voltage readback.
+
 `apply_oc.sh` moves the GPU and both CPU clusters in 100 MHz steps. On the CPU
 each step writes the clock and that step's derived little-cluster voltage in a
 single LUT update, then switches the voltage writer off again.

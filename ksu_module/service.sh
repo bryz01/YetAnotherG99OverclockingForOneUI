@@ -199,6 +199,30 @@ fi
 
 if [ "$rc" -eq 0 ] && grep -q '^overclock_mt6789 ' /proc/modules 2>/dev/null; then
     log "loaded OK via $loader"
+    # Push runtime CPU OC limits / live voltage overrides from config.prop.
+    # (apply_oc.sh also does this; done here so it happens even with AUTO_APPLY=0.)
+    if [ -f "$CONFIG" ]; then
+        set -a
+        . "$CONFIG" 2>/dev/null
+        set +a
+        P=/sys/module/overclock_mt6789/parameters
+        for _pair in \
+            CPU_OC_MAX_PERCENT:cpu_oc_max_percent \
+            CPU_OC_MAX_KHZ:cpu_oc_max_khz \
+            CPU_VOLT_HARD_MAX_RAW:cpu_volt_hard_max_raw \
+            CPU_VOLT_ABS_MAX_RAW:cpu_volt_abs_max_raw \
+            CPU_VOLT_MAX_DELTA_RAW:cpu_volt_max_delta_raw \
+            CPU_VOLT_LIVE_LITTLE_RAW:cpu_volt_live_little_raw \
+            CPU_VOLT_LIVE_BIG_RAW:cpu_volt_live_big_raw \
+            CPU_VOLT_LIVE_PRIME_RAW:cpu_volt_live_prime_raw
+        do
+            _k="${_pair%%:*}"; _p="${_pair##*:}"
+            eval "_v=\${$_k:-}"
+            case "$_v" in ''|*[!0-9]*) continue ;; esac
+            [ -w "$P/$_p" ] && echo "$_v" > "$P/$_p" 2>/dev/null
+        done
+        log "pushed runtime CPU OC limits from config.prop"
+    fi
     # Fresh module = stock tables. Force the first apply of this boot even if
     # applied_state is left over from the previous boot.
     rm -f "$MODDIR/applied_state"

@@ -93,6 +93,13 @@ details[open] summary .chev{transform:rotate(90deg)}
 .lock .tg[aria-checked=true]{background:var(--danger-dim)}
 .lock .tg[aria-checked=true]::after{background:var(--danger)}
 
+.slider{-webkit-appearance:none;appearance:none;height:30px;background:transparent;margin:2px 0 8px}
+.slider::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--surf2);border:1px solid var(--line)}
+.slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;margin-top:-9px;
+  border-radius:50%;background:var(--cpu);border:2px solid var(--bg)}
+.slider::-moz-range-track{height:6px;border-radius:3px;background:var(--surf2);border:1px solid var(--line)}
+.slider::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--cpu);border:2px solid var(--bg)}
+
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:11;
   transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:11px 18px;border-radius:999px;
   background:#2A3236;color:var(--tx);font-size:13.5px;transition:.22s;max-width:88vw;text-align:center}
@@ -179,6 +186,44 @@ button:focus-visible{outline:2px solid var(--gpu);outline-offset:2px}
 <div class="lock"><span>One-shot auto voltage at apply</span><button class="tg" id="voltAuto" role="switch" aria-checked="true"></button></div>
 <div class="lock"><span>Persistent voltage reassert (dangerous)</span><button class="tg" id="voltEnable" role="switch" aria-checked="false"></button></div>
 </details>
+
+
+<div class="card cpu" id="liveCard">
+  <div class="chead"><h2>Live CPU voltage</h2><span class="pill" id="livePill">—</span></div>
+  <div class="readout" id="liveReadout">reading…</div>
+  <div class="hint">One-shot LUT row 0 voltage writes, per cluster, no reboot.
+    Drag the slider to preview, then Apply pushes the raw value into the module
+    and commits immediately. 0 = stock/derived. Raw units are 10 µV
+    (e.g. 93750 = 937.5 mV). Little is the A55 cluster; big is the A76 cluster
+    (big voltage is EEM/MCUPM managed and experimental).</div>
+
+  <div class="chead" style="margin-top:6px"><h3 style="margin:0;font-size:14px">Little cluster</h3>
+    <span class="pill" id="lvOut">0</span></div>
+  <input type="range" id="lvSlider" min="0" max="115000" step="625" value="0"
+    class="slider" style="width:100%">
+  <div class="row"><label for="lvNum">Little voltage raw</label>
+    <input type="number" id="lvNum" step="625" min="0" max="115000" value="0"></div>
+
+  <div class="chead" style="margin-top:10px"><h3 style="margin:0;font-size:14px">Big cluster</h3>
+    <span class="pill" id="bvOut">0</span></div>
+  <input type="range" id="bvSlider" min="0" max="115000" step="625" value="0"
+    class="slider" style="width:100%">
+  <div class="row"><label for="bvNum">Big voltage raw</label>
+    <input type="number" id="bvNum" step="625" min="0" max="115000" value="0"></div>
+
+  <div class="btns">
+    <button class="btn primary" id="liveApply">Apply live voltage</button>
+    <button class="btn ghost" id="liveStock">Stock (0/0)</button>
+  </div>
+  <div class="hint" id="liveHint">Write is rejected above the module's delta/abs limits (default abs 112000 raw, delta +20000 over stock).</div>
+
+  <div class="chead" style="margin-top:14px"><h3 style="margin:0;font-size:14px">CPU OC limits</h3></div>
+  <div class="row"><label for="limPct">Max % over stock (0=off)</label>
+    <input type="number" id="limPct" step="10" min="0" max="1000" value="80"></div>
+  <div class="row"><label for="limKhz">Absolute max kHz (0=LUT cap)</label>
+    <input type="number" id="limKhz" step="100000" min="0" max="4095000" value="2704000"></div>
+  <div class="btns"><button class="btn ghost" id="limApply">Push limits</button></div>
+</div>
 
 <div class="about">
   <span id="aboutVer">—</span>
@@ -313,6 +358,7 @@ async function load(){
   $('#cpuPill').className='pill'+(p.cpu_oc_result?.startsWith('OK')?' on':p.cpu_oc_result?' fail':'');
 
   await refreshGpuVolt();
+  await readLiveVolt();
 }
 
 function setConf(pairs){
@@ -423,6 +469,85 @@ $('#cpuRestore').onclick=async()=>{
   toast(r.o.trim()||'Restored for this boot');
   await load();
 };
+
+
+// ---------------- Live CPU voltage + OC limits ----------------
+const LV_P = 'cpu_volt_live_little_raw';
+const BV_P = 'cpu_volt_live_big_raw';
+const LV_RES = 'cpu_volt_live_result';
+const LV_STATUS = 'cpu_volt_status';
+
+function clampVolt(v){
+  v=Math.round((+v||0)/625)*625;
+  return Math.max(0,Math.min(115000,v));
+}
+function syncLiveUI(){
+  const lv=clampVolt($('#lvNum').value);
+  const bv=clampVolt($('#bvNum').value);
+  $('#lvOut').textContent=lv?`${(lv/100).toFixed(2)} mV (${lv} raw)`:'0 · stock';
+  $('#bvOut').textContent=bv?`${(bv/100).toFixed(2)} mV (${bv} raw)`:'0 · stock';
+  $('#lvSlider').value=Math.min(115000,lv||0);
+  $('#bvSlider').value=Math.min(115000,bv||0);
+}
+$('#lvSlider').oninput=()=>{ $('#lvNum').value=$('#lvSlider').value; syncLiveUI(); };
+$('#bvSlider').oninput=()=>{ $('#bvNum').value=$('#bvSlider').value; syncLiveUI(); };
+$('#lvNum').oninput=syncLiveUI;
+$('#bvNum').oninput=syncLiveUI;
+
+async function readLiveVolt(){
+  const r=await sh(`echo lv=$(cat ${P}/${LV_P} 2>/dev/null); echo bv=$(cat ${P}/${BV_P} 2>/dev/null); echo res=$(cat ${P}/${LV_RES} 2>/dev/null); cat ${P}/${LV_STATUS} 2>/dev/null`);
+  const o=r.o||'';
+  const lv=+(getParam('lv',o)||0), bv=+(getParam('bv',o)||0);
+  const rm=o.match(/^res=(.*)$/m);
+  const res=rm?rm[1].trim():'';
+  if(document.activeElement!==$('#lvNum')) $('#lvNum').value=lv;
+  if(document.activeElement!==$('#bvNum')) $('#bvNum').value=bv;
+  syncLiveUI();
+  $('#liveReadout').textContent=res||'no live write yet';
+  $('#livePill').textContent=res.startsWith('OK')?'applied':res?'failed':'idle';
+  $('#livePill').className='pill'+(res.startsWith('OK')?' on':res?' fail':'');
+  const lines=o.split('\n');
+  const lim=lines.find(l=>l.startsWith('limits:'));
+  if(lim){
+    const pct=(lim.match(/max_pct=(\d+)/)||[])[1];
+    const khz=(lim.match(/max_khz=(\d+)/)||[])[1];
+    if(pct!=null && document.activeElement!==$('#limPct')) $('#limPct').value=pct;
+    if(khz!=null && document.activeElement!==$('#limKhz')) $('#limKhz').value=khz;
+    $('#liveHint').textContent=lim;
+  }
+}
+
+$('#liveApply').onclick=async()=>{
+  if(!live)return toast('Open this from KernelSU Manager to apply changes.');
+  const lv=clampVolt($('#lvNum').value);
+  const bv=clampVolt($('#bvNum').value);
+  await sh(`echo ${lv} > ${P}/${LV_P}; echo ${bv} > ${P}/${BV_P}`);
+  await sh(setConf({CPU_VOLT_LIVE_LITTLE_RAW:lv,CPU_VOLT_LIVE_BIG_RAW:bv}));
+  const r=await sh(`echo 1 > ${P}/cpu_volt_live_apply; cat ${P}/${LV_RES}`);
+  toast((r.o.trim().split('\n').pop())||'Live voltage applied');
+  await readLiveVolt();
+};
+
+$('#liveStock').onclick=async()=>{
+  if(!live)return toast('Open this from KernelSU Manager to apply changes.');
+  $('#lvNum').value=0; $('#bvNum').value=0; syncLiveUI();
+  await sh(`echo 0 > ${P}/${LV_P}; echo 0 > ${P}/${BV_P}`);
+  await sh(setConf({CPU_VOLT_LIVE_LITTLE_RAW:0,CPU_VOLT_LIVE_BIG_RAW:0}));
+  const r=await sh(`echo 1 > ${P}/cpu_volt_live_apply; cat ${P}/${LV_RES}`);
+  toast((r.o.trim().split('\n').pop())||'Stock voltage restored');
+  await readLiveVolt();
+};
+
+$('#limApply').onclick=async()=>{
+  if(!live)return toast('Open this from KernelSU Manager to apply changes.');
+  const pct=Math.max(0,Math.min(1000,+$('#limPct').value||0));
+  const khz=Math.max(0,Math.min(4095000,+$('#limKhz').value||0));
+  await sh(`echo ${pct} > ${P}/cpu_oc_max_percent; echo ${khz} > ${P}/cpu_oc_max_khz`);
+  await sh(setConf({CPU_OC_MAX_PERCENT:pct,CPU_OC_MAX_KHZ:khz}));
+  toast(`Limits: ${pct?pct+'%':'no % cap'} · ${khz?khz+' kHz':'(LUT cap)'}`);
+  await readLiveVolt();
+};
+
 
 let armed=0;
 $('#reboot').onclick=async e=>{

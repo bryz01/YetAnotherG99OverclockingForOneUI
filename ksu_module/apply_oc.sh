@@ -52,6 +52,21 @@ fi
 
 [ -f "$CONFIG" ] && . "$CONFIG"
 
+# Push the runtime CPU OC limits and the live per-cluster voltage values from
+# config.prop into the loaded module. These were compile-time constants in the
+# original .ko; pushing them at every apply lets the WebUI change them live.
+push_cpu_limits() {
+    is_uint "${CPU_OC_MAX_PERCENT:-}" && echo "$CPU_OC_MAX_PERCENT" > "$M/cpu_oc_max_percent" 2>/dev/null
+    is_uint "${CPU_OC_MAX_KHZ:-}" && echo "$CPU_OC_MAX_KHZ" > "$M/cpu_oc_max_khz" 2>/dev/null
+    is_uint "${CPU_VOLT_HARD_MAX_RAW:-}" && echo "$CPU_VOLT_HARD_MAX_RAW" > "$M/cpu_volt_hard_max_raw" 2>/dev/null
+    is_uint "${CPU_VOLT_ABS_MAX_RAW:-}" && echo "$CPU_VOLT_ABS_MAX_RAW" > "$M/cpu_volt_abs_max_raw" 2>/dev/null
+    is_uint "${CPU_VOLT_MAX_DELTA_RAW:-}" && echo "$CPU_VOLT_MAX_DELTA_RAW" > "$M/cpu_volt_max_delta_raw" 2>/dev/null
+    is_uint "${CPU_VOLT_LIVE_LITTLE_RAW:-}" && echo "$CPU_VOLT_LIVE_LITTLE_RAW" > "$M/cpu_volt_live_little_raw" 2>/dev/null
+    is_uint "${CPU_VOLT_LIVE_BIG_RAW:-}" && echo "$CPU_VOLT_LIVE_BIG_RAW" > "$M/cpu_volt_live_big_raw" 2>/dev/null
+    is_uint "${CPU_VOLT_LIVE_PRIME_RAW:-}" && echo "$CPU_VOLT_LIVE_PRIME_RAW" > "$M/cpu_volt_live_prime_raw" 2>/dev/null
+}
+push_cpu_limits
+
 # Mode: no argument = boot path (honours AUTO_GPU/AUTO_CPU/AUTO_APPLY).
 # "gpu" or "cpu" = manual WebUI apply for one domain, ignoring the boot
 # toggles so a user can still apply live with Apply-on-boot turned off.

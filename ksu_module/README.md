@@ -1,4 +1,4 @@
-# OC MT6789 (SM-A075F) - module folder
+# OC MT6789 (Samsung G99 / One UI 9) - module folder
 
 This folder is what gets zipped into the KernelSU module. It carries an
 unpatched `oc_mt6789.ko`; the CRC and `vermagic` patch happens on the phone.
@@ -16,15 +16,16 @@ Usage, defaults and limits are in the top-level `README.md`.
 | `verify.sh` | Status dump |
 | `bin/kopatch` | Patches symbol CRCs and `vermagic` in the `.ko` |
 | `config/config.prop` | Clocks, voltage options, boot behaviour |
-| `config/device_profile.prop` | Allowed model and One UI major |
-| `config/extra_crcs.map` | CRCs that cannot be read from the phone |
+| `config/device_profile.prop` | Allowed models and One UI major |
+| `config/extra_crcs.map` | CRC overrides for symbols the phone cannot provide |
 | `webroot/` | The WebUI |
 
 ## Install
 
 `customize.sh` runs as root while flashing:
 
-1. Checks the model (`SM-A075*`) and One UI major (`9`).
+1. Checks the model (`SM-A075*`, plus the A15/A16/A17/A24 4G globs in
+   `EXPECTED_MODELS`) and One UI major (`9`).
 2. Runs `bin/kopatch` on the bundled `.ko`, with CRCs read from
    `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`, and
    `config/extra_crcs.map` taking priority.
@@ -36,9 +37,12 @@ To change what the check accepts, edit `config/device_profile.prop`:
 
 ```sh
 EXPECTED_MODEL="SM-A075*"
+EXPECTED_MODELS="SM-A155* SM-A165* SM-A175* SM-A245*"
 EXPECTED_ONEUI_MAJOR="9"
 REQUIRE_ONEUI=1
 ```
+
+Empty `EXPECTED_MODELS` restricts the module to the A07 4G again.
 
 ## Boot
 

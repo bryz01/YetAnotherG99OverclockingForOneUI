@@ -2,13 +2,19 @@
 # Format: one "<symbol> <crc-hex>" pair per line (read by kopatch --extra-crcs).
 #
 # Everything else is harvested on-device from /vendor/lib/modules and
-# /vendor_dlkm/lib/modules. Only the symbols below are absent from every
-# stock vendor .ko, so they cannot be harvested and must be listed here.
+# /vendor_dlkm/lib/modules. Entries here win over harvested values.
+#
+# Two groups:
+#   - bus_find_device, device_match_name, platform_bus_type: absent from every
+#     stock vendor .ko, so they cannot be harvested at all.
+#   - register_kprobe/register_kretprobe/unregister_kprobe/unregister_kretprobe:
+#     present in hperf.ko on the A07, pinned here so a device whose hperf.ko
+#     differs still gets the values this build was tested with.
 #
 # These values match the SM-A075F kernel and were verified by loading the
-# patched .ko on the device (One UI 9, kernel 6.12.69). The four kprobe
-# symbols are intentionally NOT listed: on the A07 they are harvested from
-# hperf.ko and already match.
+# patched .ko on the device (One UI 9, kernel 6.12.69). On another model, a
+# symbol whose CRC differs makes kopatch --strict refuse to load; drop that
+# line (or add a per-model map) if you are porting.
 bus_find_device 2e26aecb
 device_match_name 416ddd34
 platform_bus_type 17a5a85a

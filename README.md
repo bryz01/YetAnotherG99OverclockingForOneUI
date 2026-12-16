@@ -1,12 +1,45 @@
-# OC MT6789 for the Galaxy A07 4G
+# OC MT6789 for Samsung G99 devices (One UI 9)
 
-A KernelSU module that overclocks the GPU and CPU of the Samsung Galaxy A07 4G
-(SM-A075F, MediaTek Helio G99 / MT6789). Clocks change live from a WebUI, so
-there is no reboot between tries.
+A KernelSU module that overclocks the GPU and CPU of Samsung phones built on
+MediaTek MT6789 (Helio G99) with One UI 9 and Linux 6.12. Clocks change live
+from a WebUI, so there is no reboot between tries.
 
-Built and tested on One UI 9 (Android 17), build `A075FXXU7DZJ5`, kernel
-`6.12.69-android16-6-abA075FXXU7DZJ5-4k`. Regional variants (`SM-A075*`) pass the
-install check.
+Validated on the Galaxy A07 4G (SM-A075F), One UI 9, build `A075FXXU7DZJ5`,
+kernel `6.12.69-android16-6-abA075FXXU7DZJ5-4k`. Regional variants (`SM-A075*`)
+pass the install check.
+
+## Supported devices
+
+| Model | Device | Status |
+|---|---|---|
+| `SM-A075*` | Galaxy A07 4G | tested (development unit) |
+| `SM-A155*` | Galaxy A15 4G | untested |
+| `SM-A165*` | Galaxy A16 4G | untested |
+| `SM-A175*` | Galaxy A17 4G | untested |
+| `SM-A245*` | Galaxy A24 4G | untested |
+
+One build covers all of them, for three reasons:
+
+- They are the same SoC generation, so the vendor drivers this module talks to
+  (MediaTek cpufreq-hw LUT, mtk gpufreq working table, `fhctl`, GED) are the
+  same drivers, and the module finds them by symbol name instead of a fixed
+  address.
+- `vermagic` and the symbol CRCs are not baked into the build. At install time,
+  and again on every boot where `uname -r` changed, `bin/kopatch` rewrites both:
+  CRCs are harvested from the `.ko` files already on that phone
+  (`/vendor/lib/modules`, `/vendor_dlkm/lib/modules`). A module built for one
+  A07 kernel has been loaded on an A155F kernel build with this mechanism.
+- `kopatch` runs with `--strict`, so if even one imported symbol is missing on
+  that device, the module is not installed instead of being half-patched.
+
+What is *not* shared: DVFS tables and OPP counts, AVS/voltage offsets, EM/power
+tables and the thermal policy. OPP tables are read at runtime, but the voltage
+fallbacks (`CPU_BIG_STOCK_VOLT_RAW`, `GPU_TARGET_VOLT`) and every number in
+[Limits](#limits) come from the A07 unit, not from your phone. Treat them as a
+starting point, not as a guarantee.
+
+`config/device_profile.prop` is where the model list lives. Set
+`EXPECTED_MODELS=""` to restrict the module to the A07 4G again.
 
 ## Install
 
@@ -16,13 +49,13 @@ install check.
 3. Reboot.
 4. Open the module from KernelSU Manager to get the WebUI.
 
-The installer only continues on `SM-A075*` with One UI 9. During install it
-patches the bundled `.ko` for your kernel (symbol CRCs and `vermagic`, using the
-CRCs found in `/vendor` and `/vendor_dlkm`). If `uname -r` changes later,
-`service.sh` redoes the patch on the next boot.
+The installer only continues on one of the models above with One UI 9. During
+install it patches the bundled `.ko` for your kernel (symbol CRCs and
+`vermagic`, using the CRCs found in `/vendor` and `/vendor_dlkm`). If `uname -r`
+changes later, `service.sh` redoes the patch on the next boot.
 
-Root on this phone is temproot. After a full reboot, run temproot again and the
-module loads on its own. A soft reboot keeps root and the loaded module:
+Root on the test phone is temproot. After a full reboot, run temproot again and
+the module loads on its own. A soft reboot keeps root and the loaded module:
 
 ```sh
 su -c "/data/adb/ksud soft-reboot"
@@ -42,9 +75,9 @@ the KernelSU bridge).
 
 Out of the box the module loads at stock clocks. To apply your profile on every
 boot, set `AUTO_APPLY=1` in
-`/data/adb/modules/oc_mt6789_a075f/config/config.prop`. `AUTO_GPU` and
-`AUTO_CPU` (the Apply-on-boot toggles in the WebUI) then choose which side is
-applied.
+`/data/adb/modules/oc_mt6789_a075f/config/config.prop`. The folder name depends
+on the zip; check `ls /data/adb/modules`. `AUTO_GPU` and `AUTO_CPU` (the
+Apply-on-boot toggles in the WebUI) then choose which side is applied.
 
 ## Defaults
 
@@ -54,9 +87,9 @@ applied.
 | CPU little | 2.1 GHz | 2.0 to 2.6 GHz |
 | CPU big | 2.3 GHz | 2.2 to 2.5 GHz |
 
-Stock is 1.003 GHz for the GPU and 2.0 / 2.2 GHz for little / big, so the
-defaults are a mild step up. Go higher from the WebUI. CPU clocks are rounded
-down to a 100 MHz step.
+Stock on the A07 is 1.003 GHz for the GPU and 2.0 / 2.2 GHz for little / big, so
+the defaults are a mild step up. Go higher from the WebUI. CPU clocks are
+rounded down to a 100 MHz step.
 
 GPU voltage is not a fixed number per clock. `gpu_auto_volt.sh` takes the
 vendor-signed worst-case table, compares it with your chip's own stock table to
@@ -83,8 +116,8 @@ will actually touch:
 | `CPU_VOLT_OFFSET_RAW` | Manual little-cluster trim, +-5000 |
 | `GPU_FAULT_GUARD` | Restore stock if Mali faults show up after an apply |
 
-`config/device_profile.prop` holds the model and One UI check, and
-`config/extra_crcs.map` the three CRCs that cannot be read from the phone.
+`config/device_profile.prop` holds the model list and the One UI check, and
+`config/extra_crcs.map` the symbols that cannot be read from vendor `.ko` files.
 
 ### Trimming voltage
 
@@ -123,7 +156,8 @@ more than the one before it.
 
 ## Limits
 
-These come from testing on one unit, so your chip may differ.
+Everything here comes from one A07 unit. A different device, or another chip of
+the same model, may stop earlier or later.
 
 - **GPU 1.5 and 1.6 GHz** both sit at the driver's 1.0 V ceiling. They held up in
   short WebGL runs on the test unit. 1.7 GHz reaches the clock and then throws
@@ -178,13 +212,21 @@ fixed the cause.
 
 ## Build
 
-The `.ko` has to be built against the phone's kernel with the same Clang and CFI
-settings, and `vermagic` must match `uname -r`. The easy way is the GitHub
-Actions workflow: run **Build (Galaxy A07 / One UI 9 / Linux 6.12)** with your
-phone's `uname -r` as `kernel_release`. It syncs the GKI `common-android16-6.12`
-tree, configures it from `config/a075f_6.12.69.config`, builds the module and the
-`kopatch` tool, and uploads the flashable zip as an artifact. The first run is
-slow because it builds `vmlinux` for `Module.symvers`; later runs reuse the cache.
+The `.ko` has to be built against a kernel tree with the same GKI base, Clang and
+CFI settings as the phone, and `vermagic` must match `uname -r`. The easy way is
+the GitHub Actions workflow: run **Build (Galaxy A07 / One UI 9 / Linux 6.12)**
+with your phone's `uname -r` as `kernel_release`. It syncs the GKI
+`common-android16-6.12` tree, configures it from `config/a075f_6.12.69.config`,
+builds the module and the `kopatch` tool, and uploads the flashable zip as an
+artifact.
+
+Link-time CRCs come from `config/Module.symvers`, which is the `__versions` map
+of a module that already loads on this device family, so the workflow skips the
+30 to 50 minute `vmlinux` build and finishes in about 10 to 15 minutes. Those
+values are only used by `modpost`; on the phone `kopatch` replaces them with the
+CRCs of the running kernel anyway. If `modpost` reports an `undefined` symbol the
+bundled map does not know, run the workflow with `refresh_symvers=true` to build
+`vmlinux` and harvest a real map from that kernel tree.
 
 To build by hand against your own tree:
 
@@ -193,24 +235,26 @@ make KDIR=~/OSS/common WORKSPACE=~/OSS
 make check-clang KDIR=~/OSS/common WORKSPACE=~/OSS
 ```
 
-`KDIR` must be a configured, built kernel tree, and `CONFIG_KALLSYMS_ALL=y` is
+`KDIR` must be a configured, prepared kernel tree, and `CONFIG_KALLSYMS_ALL=y` is
 required. The zip is `ksu_module/` plus the built module renamed to
-`oc_mt6789.ko`. More detail is in `ksu_module/README.md`, and the test data is
-in `PORT_NOTES_A075F.md`.
+`oc_mt6789.ko`. More detail is in `ksu_module/README.md`, and the per-device test
+data is in `PORT_NOTES_MT6789.md`.
 
 ## Source and license
 
 Module source, `kopatch` and the WebUI are in this repo under GPL-2.0, see
 `LICENSE`. Samsung publishes the A07 kernel source at the
-[Samsung Open Source Release Center](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F).
-Credits for the original module and the 6.12 port are in `CREDITS.md`.
+[Samsung Open Source Release Center](https://opensource.samsung.com/uploadSearch?searchValue=SM-A075F);
+the sibling models are listed the same way. Credits for the original module and
+the 6.12 port are in `CREDITS.md`.
 
 ## Reporting bugs
 
 Telegram [@f0xs1xsrc](https://t.me/f0xs1xsrc) or a GitHub issue. Please include
-the phone model, One UI version and build number, `uname -r`, the module
-version, the output of `verify.sh`, the last 80 lines of `load.log`, and what you
-changed in the WebUI.
+the phone model, One UI version and build number, `uname -r`, the model string
+from `getprop ro.product.model`, the module version, the output of `verify.sh`,
+the last 80 lines of `load.log`, the `cpu_lut_table` dump, and what you changed
+in the WebUI.
 
 ## Disclaimer
 

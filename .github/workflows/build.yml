@@ -127,7 +127,7 @@ jobs:
 
       - name: Restore cached Module.symvers
         id: symvers
-        if: ${{ !(inputs.refresh_symvers) }}
+        if: ${{ inputs.refresh_symvers != 'true' }}
         uses: actions/cache@v6
         with:
           path: ~/symvers
@@ -168,7 +168,7 @@ jobs:
           done
 
       - name: Build vmlinux to obtain Module.symvers (only when no map is available)
-        if: ${{ inputs.refresh_symvers || (steps.symvers.outputs.cache-hit != 'true' && steps.bundled.outputs.found != 'true') }}
+        if: ${{ inputs.refresh_symvers == 'true' || (steps.symvers.outputs.cache-hit != 'true' && steps.bundled.outputs.found != 'true') }}
         run: |
           cd ~/OSS/common
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" vmlinux
@@ -201,7 +201,22 @@ jobs:
 
       - name: Build module
         working-directory: overclock_mt6789
-        run: make WORKSPACE="$HOME/OSS" KDIR="$HOME/OSS/common" CLANG_PATH="$CLANG_BIN"
+        run: |
+          set -o pipefail
+          make WORKSPACE="$HOME/OSS" KDIR="$HOME/OSS/common" CLANG_PATH="$CLANG_BIN" 2>&1 | tee build.log
+
+      - name: Report build failure (annotations)
+        if: failure()
+        working-directory: overclock_mt6789
+        run: |
+          if [ -f build.log ]; then
+            echo "===== last 80 lines of build.log ====="
+            tail -n 80 build.log
+            MSG=$(tail -n 80 build.log | sed 's/$/%0A/' | tr -d '\n' | cut -c1-60000)
+            echo "::error::Build module failed. Last 80 lines of build.log:%0A${MSG}"
+          else
+            echo "::error::Build module failed (no build.log captured)"
+          fi
 
       - name: Verify output
         working-directory: overclock_mt6789

@@ -137,7 +137,7 @@ jobs:
         id: bundled
         if: ${{ steps.symvers.outputs.cache-hit != 'true' }}
         run: |
-          if [ -n "${{ inputs.refresh_symvers }}" ]; then
+          if [ "${{ inputs.refresh_symvers }}" = "true" ]; then
             echo "refresh_symvers requested; ignoring the bundled map"
             echo "found=false" >> "$GITHUB_OUTPUT"
             exit 0

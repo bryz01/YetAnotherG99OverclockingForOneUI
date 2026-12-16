@@ -1,0 +1,18 @@
+# Highest-priority CRC overrides for SM-A075F.
+# Format: one "<symbol> <crc-hex>" pair per line (read by kopatch --extra-crcs).
+#
+# Everything else is harvested on-device from /vendor/lib/modules and
+# /vendor_dlkm/lib/modules. Only the symbols below are absent from every
+# stock vendor .ko, so they cannot be harvested and must be listed here.
+#
+# These values match the SM-A075F kernel and were verified by loading the
+# patched .ko on the device (One UI 9, kernel 6.12.69). The four kprobe
+# symbols are intentionally NOT listed: on the A07 they are harvested from
+# hperf.ko and already match.
+bus_find_device 2e26aecb
+device_match_name 416ddd34
+platform_bus_type 17a5a85a
+register_kprobe cca4d86f
+register_kretprobe 2a38fe47
+unregister_kprobe 1d045bd3
+unregister_kretprobe 3d5e2716

@@ -1,0 +1,79 @@
+# OC MT6789 (SM-A075F) - module folder
+
+This folder is what gets zipped into the KernelSU module. It carries an
+unpatched `oc_mt6789.ko`; the CRC and `vermagic` patch happens on the phone.
+Usage, defaults and limits are in the top-level `README.md`.
+
+## Layout
+
+| Path | Role |
+|---|---|
+| `customize.sh` | Install-time device check and `.ko` patch |
+| `service.sh` | Boot-time loader (patch check, insmod, apply) |
+| `apply_oc.sh` | Applies the configured GPU/CPU profile |
+| `restore_oc.sh` | Puts GPU/CPU back to stock for this boot |
+| `gpu_auto_volt.sh` | Derives the GPU voltage for a clock |
+| `verify.sh` | Status dump |
+| `bin/kopatch` | Patches symbol CRCs and `vermagic` in the `.ko` |
+| `config/config.prop` | Clocks, voltage options, boot behaviour |
+| `config/device_profile.prop` | Allowed model and One UI major |
+| `config/extra_crcs.map` | CRCs that cannot be read from the phone |
+| `webroot/` | The WebUI |
+
+## Install
+
+`customize.sh` runs as root while flashing:
+
+1. Checks the model (`SM-A075*`) and One UI major (`9`).
+2. Runs `bin/kopatch` on the bundled `.ko`, with CRCs read from
+   `/vendor/lib/modules` and `/vendor_dlkm/lib/modules`, and
+   `config/extra_crcs.map` taking priority.
+3. Rewrites `vermagic` to the running `uname -r`.
+4. Saves the patched file in the module folder and records the kernel in
+   `flashed_kernel`.
+
+To change what the check accepts, edit `config/device_profile.prop`:
+
+```sh
+EXPECTED_MODEL="SM-A075*"
+EXPECTED_ONEUI_MAJOR="9"
+REQUIRE_ONEUI=1
+```
+
+## Boot
+
+`service.sh` on every boot:
+
+1. Repeats the model and One UI check.
+2. Re-patches the `.ko` if `uname -r` no longer matches `flashed_kernel`.
+3. Waits for Android to finish booting and for `gpufreqv2`.
+4. Counts the attempt in `boot_attempts`, then loads the module. After two
+   failed attempts it stops trying.
+5. Runs `apply_oc.sh`, which only does something when `AUTO_APPLY=1`.
+
+`apply_oc.sh` moves the GPU and both CPU clusters in 100 MHz steps. On the CPU
+each step writes the clock and that step's derived little-cluster voltage in a
+single LUT update, then switches the voltage writer off again.
+`applied_state` remembers what was last applied, so repeated calls in one boot do
+not rewrite the LUT.
+
+## Manual use
+
+The WebUI calls the same scripts as boot:
+
+```sh
+su -c "sh /data/adb/modules/oc_mt6789_a075f/apply_oc.sh gpu"
+su -c "sh /data/adb/modules/oc_mt6789_a075f/apply_oc.sh cpu"
+su -c "sh /data/adb/modules/oc_mt6789_a075f/restore_oc.sh [gpu|cpu]"
+```
+
+With no argument `apply_oc.sh` follows the boot rules (`AUTO_APPLY`, `AUTO_GPU`,
+`AUTO_CPU`). The `gpu` and `cpu` arguments ignore those toggles, so a live apply
+works with boot apply off.
+
+## Notes
+
+The module is force-loaded with rewritten symbol CRCs. A matching CRC does not
+prove that kernel struct layouts match, so a different kernel build can crash or
+misbehave. Keep a way to recover, and delete `boot_attempts` to retry after the
+bootloop guard has stopped.

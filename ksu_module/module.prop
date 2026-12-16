@@ -1,0 +1,6 @@
+id=oc_mt6789_a075f
+name=OC MT6789 (SM-A075F)
+version=1.0.0
+versionCode=1
+author=mylove90, f0xs1x
+description=GPU and CPU overclock for the Galaxy A07 4G (SM-A075F, One UI 9). Applies live from the WebUI, derives voltage per chip and moves clocks in 100 MHz steps.

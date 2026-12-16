@@ -1069,6 +1069,9 @@ static int cpu_live_volt_apply_one(unsigned int rep_cpu, unsigned int want_raw,
 	return 0;
 }
 
+#define QUIESCE_POLL_US     500U
+#define QUIESCE_TIMEOUT_US  50000U
+
 static int cpu_volt_live_apply_set(const char *val, const struct kernel_param *kp)
 {
 	unsigned int trigger, applied = 0, want;
@@ -1242,9 +1245,6 @@ static int mirror_count_opp(struct cpufreq_policy *policy)
 	}
 	return i;
 }
-
-#define QUIESCE_POLL_US     500U
-#define QUIESCE_TIMEOUT_US  50000U
 
 static int quiesce_off_idx0(struct cpufreq_policy *policy, struct cpufreq_mtk_mirror *c,
 			     struct freq_qos_request *qos_req)
